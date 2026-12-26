@@ -1,3 +1,4 @@
+import {claims,requests} from './claims.js';import {listings} from './items.js'
 import {reports} from './items.js'
 import express from 'express'
 import {rateLimit} from 'express-rate-limit'
@@ -20,6 +21,11 @@ app.use('/api',rateLimit({windowMs:60000,limit:80,skip:req=>req.method==='GET',m
 app.use('/api',express.json({limit:'2mb'}))
 accounts(app,db)
 reports(app,db)
+claims(app,db)
+app.get('/api/portal',(req,res)=>{
+ const user=req.user?.id || -1
+ res.json({username:req.user?.username,items:listings(db,user),claims:requests(db,user)})
+})
 app.use('/api',(req,res)=>res.status(404).json({error:'Page not found.'}))
 app.use('/api',(err,req,res,next)=>{
  if (!err.status) console.error(err)
