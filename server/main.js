@@ -1,3 +1,4 @@
+import {impact} from './impact.js'
 import {claims,requests} from './claims.js';import {listings} from './items.js'
 import {reports} from './items.js'
 import express from 'express'
@@ -22,9 +23,10 @@ app.use('/api',express.json({limit:'2mb'}))
 accounts(app,db)
 reports(app,db)
 claims(app,db)
+if(dev) (await import('./demo.js')).seed(db)
 app.get('/api/portal',(req,res)=>{
  const user=req.user?.id || -1
- res.json({username:req.user?.username,items:listings(db,user),claims:requests(db,user)})
+ res.json({demo:dev,stats:impact(db),username:req.user?.username,items:listings(db,user),claims:requests(db,user)})
 })
 app.use('/api',(req,res)=>res.status(404).json({error:'Page not found.'}))
 app.use('/api',(err,req,res,next)=>{
