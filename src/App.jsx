@@ -24,9 +24,9 @@ export default function App(){
  function navigate(){setPage(location.hash.slice(1)||'browse');setModal(null);window.scrollTo(0,0)}
  window.addEventListener('hashchange',navigate)
  window.addEventListener('focus',refresh)
- refresh()
+ const first=setTimeout(refresh,0)
  const timer=setInterval(()=>{if(!document.hidden)refresh()},30000)
- return ()=>{clearInterval(timer);window.removeEventListener('hashchange',navigate);window.removeEventListener('focus',refresh)}
+ return ()=>{clearTimeout(first);clearInterval(timer);window.removeEventListener('hashchange',navigate);window.removeEventListener('focus',refresh)}
  },[refresh])
  const items=data?.items.filter(i=>!i.returned)||[]
  const grid={items,open:item=>setModal({kind:'detail',id:item.id}),save:async item=>{

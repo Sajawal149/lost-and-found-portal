@@ -26,10 +26,10 @@ claims(app,db)
 if(dev) (await import('./demo.js')).seed(db)
 app.get('/api/portal',(req,res)=>{
  const user=req.user?.id || -1
- res.json({demo:dev,stats:impact(db),username:req.user?.username,items:listings(db,user),claims:requests(db,user)})
+ res.json({now:Date.now(),demo:dev,stats:impact(db),username:req.user?.username,items:listings(db,user),claims:requests(db,user)})
 })
 app.use('/api',(req,res)=>res.status(404).json({error:'Page not found.'}))
-app.use('/api',(err,req,res,next)=>{
+app.use('/api',(err,req,res,_next)=>{
  if (!err.status) console.error(err)
  res.status(err.status||500).json({error:err.status===413?'Image too large.':err.status?err.message:'Something went wrong. Please try again.'})
 })
@@ -38,4 +38,4 @@ if(dev){
  const vite=await createServer({server:{middlewareMode:true,fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/data/**','**/*.db*']}}})
  app.use(vite.middlewares)
 }else app.use(express.static('dist'))
-app.listen(Number(process.env.PORT||5173),process.env.HOST||'127.0.0.1',()=>console.log('CampusFind ready'))
+const server=app.listen(Number(process.env.PORT||5173),process.env.HOST||'127.0.0.1',()=>console.log('CampusFind ready',server.address().port))

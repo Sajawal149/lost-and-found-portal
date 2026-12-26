@@ -2,7 +2,7 @@ import {useState} from 'react'
 import {Search, MapPin, Clock3, Bookmark, SlidersHorizontal, ChevronDown, LayoutGrid, CircleHelp, CircleCheck, Package, X} from 'lucide-react'
 import {categories} from '../categories'
 
-export function ago(time){
+function ago(time){
  const minutes=Math.max(0,Math.floor((Date.now()-time)/60000))
  if(!minutes)return 'Just now'
  const [n,u]=minutes<60?[minutes,'min']:minutes<1440?[Math.floor(minutes/60),'hour']:[Math.floor(minutes/1440),'day']
@@ -46,7 +46,7 @@ export default function Browse({items,open,save}){
  <div className="intro"><h1>Campus Lost &amp; <em>Found</em></h1>
  <p>Find what you lost. Return what you found.</p>
  <form role="search" onSubmit={e=>{e.preventDefault();document.getElementById('listings').scrollIntoView({block:'start'})}}>
- <Search size={22}/><input aria-label="Search listings" type="search" placeholder="Search by item, keyword, or location…" value={search} onChange={e=>setSearch(e.target.value)}/>
+ <Search size={22}/><input aria-label="Search listings" type="search" placeholder="Search items or locations…" value={search} onChange={e=>setSearch(e.target.value)}/>
  <button className="primary">Search</button></form>
  </div>
  </section>

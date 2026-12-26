@@ -12,7 +12,7 @@ function Contact(){
 
 function Report(){
  const [type,setType]=useState('Lost')
- const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
+ const [today]=useState(()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10))
  return <>
  <h2 id="heading">Report an item</h2>
  <div className="row choices">{['Lost','Found'].map(t=><button className="outline" type="button" key={t} aria-pressed={type===t} onClick={()=>setType(t)}>I {t.toLowerCase()} something</button>)}</div>

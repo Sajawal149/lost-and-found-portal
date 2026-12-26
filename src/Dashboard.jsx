@@ -2,7 +2,7 @@ import {useState} from 'react'
 
 const label=month=>new Date(month+'-01T00:00:00Z').toLocaleString('en',{month:'short',year:'numeric',timeZone:'UTC'})
 export default function Dashboard({data}){
- const now=new Date()
+ const now=new Date(data.now)
  const months=Array.from({length:12},(_,i)=>new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-i)).toISOString().slice(0,7))
  const [period,select]=useState('')
  const stats=data.stats.filter(s=>!period||s.month===period)
