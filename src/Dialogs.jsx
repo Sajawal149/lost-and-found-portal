@@ -98,6 +98,9 @@ export default function Dialogs({modal,setModal,data,submit}){
  button=found?'Submit claim':'I found this item'
  path='claims/'+id
  }
+ }else if(kind==='withdraw'&&item){
+ button='Withdraw report';path='withdraw/'+id
+ content=<><h2 id="heading">Withdraw {item.title}?</h2><p>This closes all pending requests and removes the listing. It will not count as a return.</p></>
  }else if(kind==='review'&&claim){
  button=({approve:'Approve & reserve',decline:'Decline request',cancel:'Cancel request',return:'Confirm return'})[action]
  path='review/'+id

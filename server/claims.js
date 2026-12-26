@@ -6,6 +6,12 @@ export function claims(app,db){
  id INTEGER PRIMARY KEY,item INTEGER REFERENCES items,user INTEGER REFERENCES users,
  name TEXT,email TEXT,proof TEXT, state TEXT DEFAULT 'Pending', pickup TEXT);
  CREATE UNIQUE INDEX IF NOT EXISTS active ON claims(item,user) WHERE state IN ('Pending','Approved');`)
+ app.post('/api/withdraw/:id',(req,res)=>{
+ const id=req.params.id
+ check(db.prepare("UPDATE items SET status='Withdrawn',photo=NULL,returned=? WHERE id=? AND owner=? AND status='Open'").run(Date.now(),id,req.user?.id||-1).changes,'Only the reporter can withdraw an open listing.',403)
+ db.prepare("UPDATE claims SET state='Closed' WHERE item=? AND state='Pending'").run(id)
+ res.json({})
+ })
  app.post('/api/claims/:item',(req,res)=>{
  const item=db.prepare('SELECT * FROM items WHERE id=?').get(req.params.item)
  check(item?.status==='Open','This item is no longer available.',409)
