@@ -1,3 +1,4 @@
+import {reports} from './items.js'
 import express from 'express'
 import {rateLimit} from 'express-rate-limit'
 import {DatabaseSync} from 'node:sqlite'
@@ -18,6 +19,7 @@ app.use('/api',(req,res,next)=>{
 app.use('/api',rateLimit({windowMs:60000,limit:80,skip:req=>req.method==='GET',message:{error:'Too many requests. Try again in a minute.'}}))
 app.use('/api',express.json({limit:'2mb'}))
 accounts(app,db)
+reports(app,db)
 app.use('/api',(req,res)=>res.status(404).json({error:'Page not found.'}))
 app.use('/api',(err,req,res,next)=>{
  if (!err.status) console.error(err)
