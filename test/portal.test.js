@@ -93,3 +93,10 @@ test('Saved reports and guest history persist through registration',async()=>{
  assert.equal(item.mine,1)
  assert.equal(item.saved,1)
 })
+
+import {matches} from '../src/matches.js'
+test('Suggestions require an opposite, available report with public details in common',()=>{
+ const match={...report,type:'Lost',title:'Blue laptop',location:'Other',status:'Open'}
+ const unrelated={...match,title:'Earphones'}
+ assert.deepEqual(matches(report,[match,unrelated,{...match,mine:true},{...match,status:'Reserved'},{...match,type:'Found'}]),[match])
+})

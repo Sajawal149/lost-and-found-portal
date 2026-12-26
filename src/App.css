@@ -53,3 +53,6 @@ th,td{border-bottom:1px solid var(--border);padding:9px 0}
 .line h1{margin:8px 0}
 .line+.sub{margin-top:10px}
 @media(max-width:580px){.totals{gap:6px}.totals .box{padding:11px;font-size:13px}.totals strong{font-size:28px}table{font-size:12px}.chart{font-size:13px}.line h1{font-size:31px}}
+.suggestions{margin:15px 0;font-size:14px}
+.suggestions button{margin-top:6px;text-align:left;overflow-wrap:anywhere}
+dialog{overscroll-behavior:contain}

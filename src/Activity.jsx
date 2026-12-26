@@ -1,3 +1,4 @@
+import {matches} from './matches'
 import {CheckCircle, Inbox, ClipboardList, Mail, MapPin} from 'lucide-react'
 import {Badge,Photo} from './Browse'
 
@@ -29,11 +30,13 @@ export default function Activity({data,setModal}){
  {!mine.length&&<p className="sub">Your reports and incoming requests will appear here.</p>}
  {mine.map(i=>{
  const incoming=data.claims.filter(c=>c.item===i.id&&c.incoming)
+ const suggestions=i.status==="Open"?matches(i,data.items):[]
  return <div key={i.id} className="box">
  <div className="summary">
  {!i.returned&&<div className="photo"><Photo item={i}/></div>}
  <div><h3>{i.title}</h3><p>{i.type} · {i.location} · {i.day}</p></div><Badge item={i}/></div>
  {!i.returned&&<><div className="clue">Private clue · {i.feature}</div>
+ {suggestions.length>0&&<div className="suggestions"><strong>Possible matches</strong>{suggestions.map(m=><button key={m.id} className="link" onClick={()=>setModal({kind:"detail",id:m.id})}>{m.title} · {m.location} →</button>)}</div>}
  {!incoming.length&&<p>Waiting for responses</p>}
  {i.status==='Open'&&<button className="link" onClick={()=>setModal({kind:'withdraw',id:i.id})}>Withdraw report</button>}</>}
  {incoming.filter(c=>i.status!=='Reserved'||c.state==='Approved').map(c=><Request key={c.id} claim={c} setModal={setModal}/>)}
