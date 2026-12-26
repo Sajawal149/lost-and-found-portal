@@ -1,3 +1,4 @@
+import Dialogs from './Dialogs';import './App.css'
 import {useState,useEffect,useCallback} from 'react'
 import {Compass,ChartNoAxesColumn,History,Bookmark,Plus,UserRound} from 'lucide-react'
 import Browse,{Grid} from './Browse'
@@ -43,6 +44,7 @@ export default function App(){
  {error&&<div role="alert">{error} <button onClick={refresh}>Retry</button></div>}
  {!data?(!error&&<p>Loading items…</p>):page==='saved'?<><h1>Saved items</h1><Grid {...grid} items={items.filter(i=>i.saved)}/>{!items.some(i=>i.saved)&&<p>Use the bookmark on any listing to save it here.</p>}</>:<Browse {...grid}/>}
  </main>
+ {data&&modal&&<Dialogs modal={modal} setModal={setModal} data={data} submit={async(path,values)=>{await api(path,values);await refresh();setModal(null);if(path!=="auth")location.hash="activity"}}/>}
  <footer className="wrap">CampusFind {data?.demo&&' · Demo includes sample listings and statistics'}</footer>
  </>
 }
