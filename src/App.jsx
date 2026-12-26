@@ -1,122 +1,48 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import {useState,useEffect,useCallback} from 'react'
+import {Compass,ChartNoAxesColumn,History,Bookmark,Plus,UserRound} from 'lucide-react'
+import Browse,{Grid} from './Browse'
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+async function api(path,data){
+ const response=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Portal':'1'},body:JSON.stringify(data)}:{})
+ const result=await response.json()
+ if(!response.ok)throw Error(result.error||'Please try again.')
+ return result
 }
 
-export default App
+export default function App(){
+ const [page,setPage]=useState(location.hash.slice(1)||'browse')
+ const [data,setData]=useState(null)
+ const [modal,setModal]=useState(null)
+ const [error,setError]=useState('')
+ const refresh=useCallback(async()=>{
+ try{setData(await api('portal'));setError('')}catch{setError('Could not load the portal. Please retry.')}
+ },[])
+ useEffect(()=>{
+ function navigate(){setPage(location.hash.slice(1)||'browse');setModal(null);window.scrollTo(0,0)}
+ window.addEventListener('hashchange',navigate)
+ window.addEventListener('focus',refresh)
+ refresh()
+ const timer=setInterval(()=>{if(!document.hidden)refresh()},30000)
+ return ()=>{clearInterval(timer);window.removeEventListener('hashchange',navigate);window.removeEventListener('focus',refresh)}
+ },[refresh])
+ const items=data?.items.filter(i=>!i.returned)||[]
+ const grid={items,open:item=>setModal({kind:'detail',id:item.id}),save:async item=>{
+ try{await api('save/'+item.id,{saved:!item.saved});await refresh()}catch(e){setError(e.message)}
+ }}
+ const pending=data?.claims.filter(c=>c.incoming&&c.state==='Pending').length
+ return <>
+ <a href="#main" className="skip" onClick={e=>{e.preventDefault();document.getElementById('main').focus()}}>Skip to content</a>
+ <header><div className="wrap">
+ <a href="#browse" className="brand"><img src="/favicon.svg" alt=""/>Campus<span>Find</span></a>
+ <nav>{[['browse','Browse items',Compass],['dashboard','Dashboard',ChartNoAxesColumn],['activity','My activity',History]].map(([id,label,Icon])=><a key={id} href={'#'+id} aria-current={page===id?'page':undefined}><Icon/>{label}{id==='activity'&&pending>0&&<b>{pending}</b>}</a>)}</nav>
+ <div className="row actions"><a href="#saved" className="saved" aria-label="Saved items" aria-current={page==='saved'?'page':undefined}><Bookmark size={21}/></a>
+ <button className="signin" aria-label={data?.username||'Sign in'} onClick={()=>setModal({kind:'auth'})}><UserRound size={19}/><span>{data?.username||'Sign in'}</span></button>
+ <button className="primary" onClick={()=>setModal({kind:'report'})}><Plus size={20}/>Report item</button></div>
+ </div></header>
+ <main className="wrap" id="main" tabIndex="-1">
+ {error&&<div role="alert">{error} <button onClick={refresh}>Retry</button></div>}
+ {!data?(!error&&<p>Loading items…</p>):page==='saved'?<><h1>Saved items</h1><Grid {...grid} items={items.filter(i=>i.saved)}/>{!items.some(i=>i.saved)&&<p>Use the bookmark on any listing to save it here.</p>}</>:<Browse {...grid}/>}
+ </main>
+ <footer className="wrap">CampusFind {data?.demo&&' · Demo includes sample listings and statistics'}</footer>
+ </>
+}
