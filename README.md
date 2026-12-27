@@ -2,6 +2,10 @@
 
 A university lost-and-found portal built with React, Vite, Express and SQLite. One Node process serves both the website and its API. No external database or API keys are required.
 
+## Hosted version
+
+Vercel uses the Express function in api/index.js and Supabase Postgres. Local development keeps SQLite. See [deployment, tests and rollback](supabase/README.md) for the two environments and the write pause procedure.
+
 ## Run the semester demo
 
 Install Node.js 24.15 or later in the Node 24 LTS line. From the repository root run
@@ -45,4 +49,4 @@ Run `npm test`, `npm run lint` and `npm run build` to verify changes.
 
 ## Before a public university launch
 
-This is a semester project. Updates appear in the portal. There is no outbound mail, email verification, password recovery or campus single sign-on. Private details are stored in the SQLite file and remain accessible to database administrators. Decide on moderation, retention and deletion procedures before collecting real student data. Use one persistent server with restricted database access and HTTPS, set SECURE_COOKIE=1, and review rate limits for shared campus networks. Never expose the Vite development server publicly.
+This is a semester project. Updates appear in the portal. There is no outbound mail, email verification, password recovery or campus single sign-on. Private details are stored in the SQLite file and remain accessible to database administrators. Decide on moderation, retention and deletion procedures before collecting real student data. Vercel sets secure session cookies. For self-hosted SQLite, use HTTPS and set SECURE_COOKIE=1. Review rate limits for shared campus networks and add a distributed limiter for high traffic. Never expose the Vite development server publicly.

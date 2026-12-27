@@ -17,42 +17,7 @@ export function reports(app, db) {
  CREATE TABLE IF NOT EXISTS saved(user INTEGER REFERENCES users,item INTEGER REFERENCES items,PRIMARY KEY(user,item));`)
   app.post('/api/items', async (req, res) => {
     const data = req.body
-    const type = field(data, 'type', 4, 5)
-    check(['Found', 'Lost'].includes(type), 'Choose lost or found.')
-    const category = field(data, 'category', 2, 30)
-    check(categories.includes(category), 'Choose a category.')
-    const day = field(data, 'day', 10, 10)
-    const time = Date.parse(day)
-    check(
-      /^\d{4}-\d\d-\d\d$/.test(day) &&
-        time <= Date.now() + 86400000 &&
-        new Date(time).toISOString().startsWith(day),
-      'Choose a valid date.',
-    )
-    const values = [
-      type,
-      field(data, 'title', 3, 70),
-      category,
-      field(data, 'location', 2, 80),
-      day,
-      field(data, 'description', 10, 600),
-      field(data, 'feature', 4, 300),
-      ...contactInfo(data),
-    ]
-    let photo = null
-    if (data.photo) {
-      try {
-        const image = sharp(Buffer.from(data.photo, 'base64'), { limitInputPixels: 25000000 })
-        check(['jpeg', 'png', 'webp'].includes((await image.metadata()).format))
-        photo = await image
-          .rotate()
-          .resize(1100, 1100, { fit: 'inside', withoutEnlargement: true })
-          .webp()
-          .toBuffer()
-      } catch {
-        check(false, 'Choose a smaller, valid JPG, PNG or WebP image.')
-      }
-    }
+    const { values, photo } = await validateReport(data)
     const id = db
       .prepare(
         'INSERT INTO items(owner,type,title,category,location,day,description,feature,name,email,photo,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -88,4 +53,44 @@ export function listings(db, user) {
  FROM items WHERE returned IS NULL OR owner=? ORDER BY created DESC,id DESC`,
     )
     .all(user, user, user, user)
+}
+
+export async function validateReport(data) {
+  const type = field(data, 'type', 4, 5)
+  check(['Found', 'Lost'].includes(type), 'Choose lost or found.')
+  const category = field(data, 'category', 2, 30)
+  check(categories.includes(category), 'Choose a category.')
+  const day = field(data, 'day', 10, 10)
+  const time = Date.parse(day)
+  check(
+    /^\d{4}-\d\d-\d\d$/.test(day) &&
+      time <= Date.now() + 86400000 &&
+      new Date(time).toISOString().startsWith(day),
+    'Choose a valid date.',
+  )
+  const values = [
+    type,
+    field(data, 'title', 3, 70),
+    category,
+    field(data, 'location', 2, 80),
+    day,
+    field(data, 'description', 10, 600),
+    field(data, 'feature', 4, 300),
+    ...contactInfo(data),
+  ]
+  let photo = null
+  if (data.photo) {
+    try {
+      const image = sharp(Buffer.from(data.photo, 'base64'), { limitInputPixels: 25000000 })
+      check(['jpeg', 'png', 'webp'].includes((await image.metadata()).format))
+      photo = await image
+        .rotate()
+        .resize(1100, 1100, { fit: 'inside', withoutEnlargement: true })
+        .webp()
+        .toBuffer()
+    } catch {
+      check(false, 'Choose a smaller, valid JPG, PNG or WebP image.')
+    }
+  }
+  return { values, photo }
 }
