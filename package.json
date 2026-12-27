@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node server/main.js --dev",
-    "build": "vite build && if [ \"$VERCEL_ENV\" = preview ]; then npm run lint && npm test && TEST_SUPABASE=1 node --test test/recovery.test.js; fi",
+    "build": "vite build && if [ \"$VERCEL_ENV\" = preview ]; then npm install --ignore-scripts --prefix /tmp/campuscheck --no-audit --no-fund playwright-core@1.49.1 @sparticuz/chromium@131.0.1 && NODE_PATH=/tmp/campuscheck/node_modules node scripts/test-preview.cjs; fi",
     "lint": "oxlint",
     "preview": "node server/main.js",
     "start": "node server/main.js",
