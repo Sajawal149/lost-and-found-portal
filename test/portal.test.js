@@ -1,3 +1,4 @@
+import { parseUsername } from '../username.js'
 import { matches } from '../src/matches.js'
 import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -138,4 +139,30 @@ test('Suggestions require an opposite, available report with public details in c
     ]),
     [match],
   )
+})
+
+test('full names register and sign in across case and spacing changes', async () => {
+  const a = student()
+  const b = student()
+  const password = 'test-only-password'
+  const username = 'Sample Student'
+  await a('auth', { action: 'register', username, password })
+  assert.equal((await a()).username, 'sample student')
+  await a('auth', { action: 'logout' })
+  const spaced = { username: '  SAMPLE   Student  ', password }
+  await b('auth', { action: 'register', ...spaced }, 409)
+  await b('auth', { action: 'login', ...spaced })
+  assert.equal((await b()).username, 'sample student')
+})
+
+test('invalid usernames are identified and password requirements still apply', async () => {
+  const a = student()
+  const input = { action: 'register', username: 'Student Name', password: 'test-only-password' }
+  for (const username of ['   ', 'Alex@Example', 'Alex\nKhan']) {
+    assert.match(parseUsername(username).error, /username/i)
+  }
+  const invalid = await a('auth', { ...input, username: 'Alex@Example' }, 400)
+  assert.match(invalid.error, /username/i)
+  const result = await a('auth', { ...input, password: 'short' }, 400)
+  assert.match(result.error, /password/i)
 })

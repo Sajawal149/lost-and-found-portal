@@ -1,3 +1,4 @@
+import { parseUsername } from '../username.js'
 // Express entry point for the Vercel Function. Never open a filesystem database here.
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
@@ -143,8 +144,8 @@ app.post(
       return res.json({})
     }
     check(action === 'register' || action === 'login', 'Unknown action.')
-    const username = field(req.body, 'username', 3, 30).toLowerCase()
-    check(/^[a-z0-9_.-]+$/.test(username), 'Use letters, numbers, dots, dashes or underscores.')
+    const { username, error } = parseUsername(req.body?.username)
+    check(!error, error)
     const password = req.body.password
     check(
       typeof password === 'string' && password.length >= 8 && password.length <= 128,
@@ -166,17 +167,15 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Page not found.' })
 app.use((err, req, res, _next) => {
   const status = err.status || 503
   if (!err.status) console.error('Portal error', err.name, err.cause?.code)
-  res
-    .status(status)
-    .json({
-      error:
-        err.type === 'entity.too.large'
-          ? 'Image too large.'
-          : err.type === 'entity.parse.failed'
-            ? 'Invalid request.'
-            : err.status
-              ? err.message
-              : 'Please retry in a moment.',
-    })
+  res.status(status).json({
+    error:
+      err.type === 'entity.too.large'
+        ? 'Image too large.'
+        : err.type === 'entity.parse.failed'
+          ? 'Invalid request.'
+          : err.status
+            ? err.message
+            : 'Please retry in a moment.',
+  })
 })
 export default app

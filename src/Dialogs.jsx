@@ -1,3 +1,4 @@
+import { parseUsername } from '../username.js'
 import { useEffect, useRef, useState } from 'react'
 import { X, LockKeyhole, MapPin, CalendarDays } from 'lucide-react'
 import { categories } from '../categories'
@@ -115,7 +116,7 @@ function Report() {
   )
 }
 
-function Account({ data, register, setRegister }) {
+function Account({ data, register, setRegister, usernameError, clearError }) {
   if (data.username)
     return (
       <>
@@ -140,8 +141,26 @@ function Account({ data, register, setRegister }) {
       <input type="hidden" name="action" value={register ? 'register' : 'login'} />
       <label>
         Username
-        <input name="username" required autoComplete="username" minLength="3" maxLength="30" />
+        <input
+          name="username"
+          required
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-invalid={!!usernameError}
+          aria-describedby="username-help"
+          onChange={clearError}
+        />
       </label>
+      {usernameError ? (
+        <div id="username-help" role="alert">
+          {usernameError}
+        </div>
+      ) : (
+        <small id="username-help">
+          Use 3–30 characters. Spaces are allowed, for example Alex Khan.
+        </small>
+      )}
       <label>
         Password
         <input
@@ -154,7 +173,14 @@ function Account({ data, register, setRegister }) {
           autoComplete={register ? 'new-password' : 'current-password'}
         />
       </label>
-      <button type="button" className="link" onClick={() => setRegister(!register)}>
+      <button
+        type="button"
+        className="link"
+        onClick={() => {
+          clearError()
+          setRegister(!register)
+        }}
+      >
         {register ? 'Already registered? Sign in' : 'New here? Create account'}
       </button>
     </>
@@ -178,6 +204,11 @@ export default function Dialogs({ modal, setModal, data, submit }) {
   const ref = useRef(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [usernameError, setUsernameError] = useState('')
+  function clearError() {
+    setUsernameError('')
+    setError('')
+  }
   const [register, setRegister] = useState(modal.register || false)
   const { kind, id, action } = modal
   const item = data.items.find((i) => i.id === id)
@@ -190,7 +221,7 @@ export default function Dialogs({ modal, setModal, data, submit }) {
   }, [])
   let content, button, path
   if (kind === 'auth') {
-    content = <Account {...{ data, register, setRegister }} />
+    content = <Account {...{ data, register, setRegister, usernameError, clearError }} />
     button = data.username ? 'Sign out' : register ? 'Create account' : 'Sign in'
     path = 'auth'
   } else if (kind === 'report') {
@@ -332,14 +363,28 @@ export default function Dialogs({ modal, setModal, data, submit }) {
         onSubmit={async (e) => {
           e.preventDefault()
           if (!path || busy) return
+          const form = e.currentTarget
+          const values = Object.fromEntries(new FormData(form))
+          clearError()
+          if (kind === 'auth' && values.action !== 'logout') {
+            const { error } = parseUsername(values.username)
+            if (error) {
+              setUsernameError(error)
+              form.elements.username.focus()
+              return
+            }
+          }
           setBusy(true)
-          setError('')
           try {
-            const values = Object.fromEntries(new FormData(e.currentTarget))
             if (kind === 'report') values.photo = await photoData(values.photo)
             await submit(path, values)
           } catch (err) {
-            setError(err.message)
+            if (kind === 'auth' && register && err.status === 409) {
+              setUsernameError('This username is taken. Try another one or sign in.')
+              form.elements.username.focus()
+            } else {
+              setError(err.message)
+            }
             setBusy(false)
           }
         }}

@@ -1,3 +1,4 @@
+import { parseUsername } from '../username.js'
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { rateLimit } from 'express-rate-limit'
@@ -59,8 +60,8 @@ export function accounts(app, db) {
         res.clearCookie('campus')
         return res.json({})
       }
-      const username = field(req.body, 'username', 3, 30).toLowerCase()
-      check(/^[a-z0-9_.-]+$/.test(username), 'Use letters, numbers, dots, dashes or underscores.')
+      const { username, error } = parseUsername(req.body?.username)
+      check(!error, error)
       const password = req.body.password
       check(
         typeof password === 'string' && password.length >= 8 && password.length <= 128,
