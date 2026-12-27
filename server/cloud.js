@@ -1,14 +1,11 @@
 import { decision } from './moderation.js'
-import { parseUsername } from '../username.js'
 // Express entry point for the Vercel Function. Never open a filesystem database here.
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
-import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
-import { promisify } from 'node:util'
-import { check, field } from './accounts.js'
+import { randomBytes, createHash } from 'node:crypto'
+import { check, field, prepareAuth } from './accounts.js'
 import { contactInfo, validateReport } from './items.js'
 
-const derive = promisify(scrypt)
 const random = () => randomBytes(32).toString('hex')
 const digest = (value) => createHash('sha256').update(value).digest('hex')
 const production = process.env.VERCEL_ENV === 'production'
@@ -147,24 +144,11 @@ app.post(
       res.clearCookie('campus')
       return res.json({})
     }
-    check(action === 'register' || action === 'login', 'Unknown action.')
-    const { username, error } = parseUsername(req.body?.username)
-    check(!error, error)
-    const password = req.body.password
-    check(
-      typeof password === 'string' && password.length >= 8 && password.length <= 128,
-      'Use an 8–128 character password.',
+    const { username, salt, hash, codeDigest, newDigest, recoveryCode } = await prepareAuth(
+      req.body, name => req.run('credentials', { username: name }),
     )
-    const credentials = action === 'login' ? await req.run('credentials', { username }) : {}
-    const salt = credentials.salt || random()
-    const hash = await derive(password, salt, 64)
-    if (action === 'login')
-      check(
-        credentials.hash && timingSafeEqual(Buffer.from(credentials.hash, 'hex'), hash),
-        'Incorrect username or password.',
-        401,
-      )
-    res.json(await req.run(action, { username, salt, hash: hash.toString('hex') }))
+    await req.run(action, { username, salt, hash: hash.toString('hex'), codeDigest, newDigest })
+    res.json({ recoveryCode })
   },
 )
 app.use('/api', (req, res) => res.status(404).json({ error: 'Page not found.' }))

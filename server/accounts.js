@@ -19,9 +19,44 @@ export function field(data, key, min, max) {
   return value.trim()
 }
 
+// The plaintext code leaves the server only in the response that creates it.
+export async function prepareAuth(body, loadCredentials) {
+  const { action, password } = body || {}
+  check(['login', 'register', 'rotate', 'reset'].includes(action), 'Unknown action.')
+  const { username, error } = parseUsername(body.username)
+  check(!error, error)
+  check(
+    typeof password === 'string' && password.length >= 8 && password.length <= 128,
+    'Use an 8–128 character password.',
+  )
+  let codeDigest
+  if (action === 'reset') {
+    const code = typeof body.code === 'string' ? body.code.replace(/[\s-]/g, '').toLowerCase() : ''
+    check(/^[a-f0-9]{32}$/.test(code), 'Invalid username or recovery code.')
+    codeDigest = digest(code)
+  }
+  const verify = action === 'login' || action === 'rotate'
+  const credentials = verify ? await loadCredentials(username) : null
+  const salt = credentials?.salt || random()
+  const hash = await derive(password, salt, 64)
+  if (verify) {
+    check(credentials?.hash && timingSafeEqual(Buffer.from(credentials.hash,'hex'), hash),
+      'Incorrect username or password.', 401)
+  }
+  const secret = action === 'login' ? null : randomBytes(16).toString('hex')
+  return {
+    username, salt, hash, codeDigest,
+    newDigest: secret ? digest(secret) : undefined,
+    recoveryCode: secret?.toUpperCase().match(/.{4}/g).join('-'),
+  }
+}
+
 export function accounts(app, db) {
   db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, salt TEXT, hash BLOB);
  CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user INTEGER REFERENCES users, expires INTEGER);`)
+  if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'recovery_digest')) {
+    db.exec('ALTER TABLE users ADD COLUMN recovery_digest TEXT')
+  }
   db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now())
   function start(res, id) {
     const token = random()
@@ -38,7 +73,7 @@ export function accounts(app, db) {
     req.token = digest(token || '')
     req.user = db
       .prepare(
-        'SELECT id,username, username IS NOT NULL AND EXISTS(SELECT 1 FROM moderators WHERE user_id=users.id) AS admin FROM users JOIN sessions ON user=id WHERE token=? AND expires>?',
+        'SELECT id,username,recovery_digest IS NOT NULL AS hasRecovery, username IS NOT NULL AND EXISTS(SELECT 1 FROM moderators WHERE user_id=users.id) AS admin FROM users JOIN sessions ON user=id WHERE token=? AND expires>?',
       )
       .get(req.token, Date.now())
     req.identify = () => {
@@ -62,37 +97,46 @@ export function accounts(app, db) {
         res.clearCookie('campus')
         return res.json({})
       }
-      const { username, error } = parseUsername(req.body?.username)
-      check(!error, error)
-      const password = req.body.password
-      check(
-        typeof password === 'string' && password.length >= 8 && password.length <= 128,
-        'Use an 8–128 character password.',
+      const { username, salt, hash, codeDigest, newDigest, recoveryCode } = await prepareAuth(
+        req.body, name => db.prepare('SELECT salt,hash FROM users WHERE username=?').get(name),
       )
-      if (action === 'register') {
+      if (action === 'reset') {
+        db.exec('BEGIN IMMEDIATE')
+        try {
+          const owner = db.prepare(
+            'UPDATE users SET salt=?,hash=?,recovery_digest=? WHERE username=? AND recovery_digest=? RETURNING id',
+          ).get(salt,hash,newDigest,username,codeDigest)
+          check(owner, 'Invalid username or recovery code.')
+          db.prepare('DELETE FROM sessions WHERE user=?').run(owner.id)
+          db.exec('COMMIT')
+        } catch (error) {
+          db.exec('ROLLBACK')
+          throw error
+        }
+      } else if (action === 'rotate') {
+        check(db.prepare(
+          'UPDATE users SET recovery_digest=? WHERE username=? AND hash=? AND id IN (SELECT user FROM sessions WHERE token=? AND expires>?)',
+        ).run(newDigest,username,hash,req.token,Date.now()).changes, 'Please sign in again.',401)
+      } else if (action === 'register') {
         check(!req.user?.username, 'Sign out first.')
-        const salt = random(),
-          hash = await derive(password, salt, 64)
         const id = req.identify()
         check(
-          db
-            .prepare(
-              'UPDATE OR IGNORE users SET username=?,salt=?,hash=? WHERE id=? AND username IS NULL',
-            )
-            .run(username, salt, hash, id).changes,
+          db.prepare(
+            'UPDATE OR IGNORE users SET username=?,salt=?,hash=?,recovery_digest=? WHERE id=? AND username IS NULL',
+          ).run(username, salt, hash, newDigest, id).changes,
           'Username unavailable.',
           409,
         )
         end()
         start(res, id)
       } else {
-        const user = db.prepare('SELECT * FROM users WHERE username=?').get(username)
-        const hash = await derive(password, user?.salt || random(), 64)
-        check(user && timingSafeEqual(user.hash, hash), 'Incorrect username or password.', 401)
+        // The password may have changed while scrypt was running.
+        const user = db.prepare('SELECT id FROM users WHERE username=? AND hash=?').get(username,hash)
+        check(user, 'Incorrect username or password.',401)
         end()
         start(res, user.id)
       }
-      res.json({})
+      res.json({recoveryCode})
     },
   )
 }

@@ -415,3 +415,31 @@ dialog {
     margin-bottom: 14px;
   }
 }
+
+.recovery-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #cde5dc;
+  border-radius: 12px;
+  background: #f1f9f6;
+}
+.recovery-card strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.recovery-card code {
+  user-select: all;
+  font-size: 16px;
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: balance;
+  letter-spacing: 0.04em;
+}
+.recovery-card button {
+  min-height: 40px;
+  background: white;
+  border: 1px solid #cde5dc;
+  border-radius: 8px;
+}
