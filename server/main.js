@@ -46,6 +46,7 @@ app.get('/api/portal', (req, res) => {
     stats: impact(db),
     username: req.user?.username,
     admin: !!req.user?.admin,
+    hasRecovery: !!req.user?.hasRecovery,
     queue: reviewQueue(db, req.user?.admin),
     items: listings(db, user),
     claims: requests(db, user),

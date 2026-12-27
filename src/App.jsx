@@ -39,8 +39,10 @@ export default function App() {
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
     try {
-      setData(await api('portal'))
+      const next = await api('portal')
+      setData(next)
       setError('')
+      return next
     } catch {
       setError('Could not load the portal. Please retry.')
     }
@@ -175,8 +177,15 @@ export default function App() {
           setModal={setModal}
           data={data}
           submit={async (path, values) => {
-            await api(path, values)
-            await refresh()
+            const result = await api(path, values)
+            if (result.recoveryCode) {
+              void refresh()
+              return result
+            }
+            const next = await refresh()
+            if (path === 'auth' && values.action === 'login' && next?.username && !next.hasRecovery) {
+              return { setup: true }
+            }
             setModal(null)
             if (path !== 'auth') location.hash = 'activity'
           }}

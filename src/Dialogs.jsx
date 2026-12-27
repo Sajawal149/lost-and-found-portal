@@ -1,3 +1,4 @@
+import Account from './Account'
 import { parseUsername } from '../username.js'
 import { useEffect, useRef, useState } from 'react'
 import { X, LockKeyhole, MapPin, CalendarDays } from 'lucide-react'
@@ -120,77 +121,6 @@ function Report() {
   )
 }
 
-function Account({ data, register, setRegister, usernameError, clearError }) {
-  if (data.username)
-    return (
-      <>
-        <h2 id="heading">Your account</h2>
-        <p>
-          Signed in as <strong>{data.username}</strong>
-        </p>
-        <input type="hidden" name="action" value="logout" />
-      </>
-    )
-  const guest = data.claims.length || data.items.some((i) => i.mine || i.saved)
-  return (
-    <>
-      <h2 id="heading">{register ? 'Create account' : 'Sign in'}</h2>
-      <p>
-        {register
-          ? 'Keep your guest activity and access it on other devices.'
-          : guest
-            ? 'Signing in replaces your guest session. Create an account instead to keep your guest activity.'
-            : 'Access your reports, saved items and claims across devices.'}
-      </p>
-      <input type="hidden" name="action" value={register ? 'register' : 'login'} />
-      <label>
-        Username
-        <input
-          name="username"
-          required
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          aria-invalid={!!usernameError}
-          aria-describedby="username-help"
-          onChange={clearError}
-        />
-      </label>
-      {usernameError ? (
-        <div id="username-help" role="alert">
-          {usernameError}
-        </div>
-      ) : (
-        <small id="username-help">
-          Use 3–30 characters. Spaces are allowed, for example Alex Khan.
-        </small>
-      )}
-      <label>
-        Password
-        <input
-          name="password"
-          required
-          type="password"
-          minLength="8"
-          maxLength="128"
-          placeholder="At least 8 characters"
-          autoComplete={register ? 'new-password' : 'current-password'}
-        />
-      </label>
-      <button
-        type="button"
-        className="link"
-        onClick={() => {
-          clearError()
-          setRegister(!register)
-        }}
-      >
-        {register ? 'Already registered? Sign in' : 'New here? Create account'}
-      </button>
-    </>
-  )
-}
-
 async function photoData(file) {
   if (!file?.size) return null
   if (file.size > 12000000) throw Error('Use a photo under 12 MB.')
@@ -213,7 +143,13 @@ export default function Dialogs({ modal, setModal, data, submit }) {
     setUsernameError('')
     setError('')
   }
-  const [register, setRegister] = useState(modal.register || false)
+  const [mode, setMode] = useState(data.username ? 'logout' : modal.register ? 'register' : 'login')
+  const [code, setCode] = useState('')
+  function change(next) {
+    clearError()
+    setCode('')
+    setMode(next)
+  }
   const { kind, id, action } = modal
   const item = data.items.find((i) => i.id === id)
   const claim = data.claims.find((c) => c.id === id)
@@ -225,9 +161,14 @@ export default function Dialogs({ modal, setModal, data, submit }) {
   }, [])
   let content, button, path
   if (kind === 'auth') {
-    content = <Account {...{ data, register, setRegister, usernameError, clearError }} />
-    button = data.username ? 'Sign out' : register ? 'Create account' : 'Sign in'
-    path = 'auth'
+    content = <Account key={mode} {...{ data, mode, change, busy, code, close, usernameError, clearError }} />
+    if (!code) {
+      button = {
+        logout: 'Sign out', login: 'Sign in', register: 'Create account', reset: 'Reset password',
+        rotate: data.hasRecovery ? 'Replace code' : 'Generate code',
+      }[mode]
+      path = 'auth'
+    }
   } else if (kind === 'report') {
     content = <Report />
     button = 'Submit for review'
@@ -378,12 +319,23 @@ export default function Dialogs({ modal, setModal, data, submit }) {
               return
             }
           }
+          if (kind === 'auth' && mode === 'reset') {
+            if (values.password !== values.confirm) {
+              setError('The new passwords don’t match.')
+              form.elements.confirm.focus()
+              return
+            }
+            delete values.confirm
+          }
           setBusy(true)
           try {
             if (kind === 'report') values.photo = await photoData(values.photo)
-            await submit(path, values)
+            const result = await submit(path, values)
+            if (result?.recoveryCode) setCode(result.recoveryCode)
+            if (result?.setup) change('logout')
+            setBusy(false)
           } catch (err) {
-            if (kind === 'auth' && register && err.status === 409) {
+            if (kind === 'auth' && mode === 'register' && err.status === 409) {
               setUsernameError('This username is taken. Try another one or sign in.')
               form.elements.username.focus()
             } else {

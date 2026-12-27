@@ -47,9 +47,16 @@ This serves the built client and uses `data/portal.db` without demo records. Sto
 
 Run `npm test`, `npm run lint` and `npm run build` to verify changes.
 
+## Password recovery
+
+- Save the one-time recovery code shown after registration in a password manager. Existing users can sign in, open their username and choose **Generate recovery code**. Generating a replacement requires the current password and invalidates the previous code.
+- Choose **Sign in → Forgot password?** and provide your username, saved code and new password. Save the new code and sign in again. The old code and all sessions for that account are invalidated. Listing and claim emails are unverified and cannot recover an account.
+- The server generates 128 random bits per code and stores only its SHA-256 digest. There is no way to retrieve an existing code. Without a code or current password, recovery is unavailable.
+- Run the matching Supabase password recovery migration before deploying the new server. SQLite upgrades on startup. To roll back, redeploy the previous Vercel version and leave the nullable column and compatible RPC in place. This disables the new interface and preserves changed passwords.
+
 ## Before a public university launch
 
-This is a semester project. Updates appear in the portal. There is no outbound mail, email verification, password recovery or campus single sign-on. Private details are stored in the SQLite file and remain accessible to database administrators. Decide on moderation, retention and deletion procedures before collecting real student data. Vercel sets secure session cookies. For self-hosted SQLite, use HTTPS and set SECURE_COOKIE=1. Review rate limits for shared campus networks and add a distributed limiter for high traffic. Never expose the Vite development server publicly.
+This is a semester project. Updates appear in the portal. There is no outbound mail, email verification or campus single sign-on. Private details are stored in the SQLite file and remain accessible to database administrators. Decide on moderation, retention and deletion procedures before collecting real student data. Vercel sets secure session cookies. For self-hosted SQLite, use HTTPS and set SECURE_COOKIE=1. Review rate limits for shared campus networks and add a distributed limiter for high traffic. Never expose the Vite development server publicly.
 
 ## Review new listings
 
