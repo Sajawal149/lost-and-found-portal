@@ -183,6 +183,7 @@ nav svg,
   gap: 7px;
 }
 .signin span {
+  white-space: nowrap;
   max-width: 90px;
   text-overflow: ellipsis;
   overflow: hidden;

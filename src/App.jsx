@@ -18,7 +18,8 @@ async function api(path, data) {
       : {},
   )
   const result = await response.json()
-  if (!response.ok) throw Error(result.error || 'Please try again.')
+  if (!response.ok)
+    throw Object.assign(new Error(result.error || 'Please try again.'), { status: response.status })
   return result
 }
 
