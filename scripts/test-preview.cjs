@@ -1,6 +1,8 @@
 const { spawn } = require('node:child_process')
 const { once } = require('node:events')
 const { randomBytes } = require('node:crypto')
+// Use the Amazon Linux shared libraries bundled with the Chromium package.
+process.env.AWS_EXECUTION_ENV = 'AWS_Lambda_nodejs20.x'
 const chromium = require('@sparticuz/chromium')
 const playwright = require('playwright-core')
 const assert = require('node:assert/strict')
@@ -85,4 +87,4 @@ async function test() {
     await browser.close()
   }
 }
-test().catch(err=>{console.error('Browser check failed at',step,err.name,step==='starting Chromium'?err.message.slice(0,180):'');process.exit(1)})
+test().catch(err=>{console.error('Browser check failed at',step,err.name,step==='starting Chromium'?err.message.split('\n').filter(s=>s.includes('err]') || s.includes('error while loading')).join(' ').slice(-450):'');process.exit(1)})
