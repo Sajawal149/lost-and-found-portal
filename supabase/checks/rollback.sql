@@ -27,12 +27,12 @@ update campusfind.claims set state='Returned', pickup=null where id=-1;
 update campusfind.items set status='Returned', returned=2000 where id=-1;
 select status, octet_length(photo) as photo_bytes from campusfind.items where id=-1;
 alter schema campusfind rename to campusfind_parked;
-do $
+do $preserve$
 begin
   if (select count(*) from campusfind_parked.items where id=-1 and photo=decode('00ff','hex')) <> 1 then
     raise exception 'Parked photo missing';
   end if;
-end $;
+end $preserve$;
 alter schema campusfind_parked rename to campusfind;
 select status,octet_length(photo) as restored_photo_bytes from campusfind.items where id=-1;
 rollback;
