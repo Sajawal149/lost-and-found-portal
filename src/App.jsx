@@ -1,9 +1,18 @@
+import Moderation from './Moderation'
 import Dashboard from './Dashboard'
 import Activity from './Activity'
 import Dialogs from './Dialogs'
 import './App.css'
 import { useState, useEffect, useCallback } from 'react'
-import { Compass, ChartNoAxesColumn, History, Bookmark, Plus, UserRound } from 'lucide-react'
+import {
+  Compass,
+  ChartNoAxesColumn,
+  History,
+  Bookmark,
+  Plus,
+  UserRound,
+  ShieldCheck,
+} from 'lucide-react'
 import Browse, { Grid } from './Browse'
 
 async function api(path, data) {
@@ -55,7 +64,7 @@ export default function App() {
       window.removeEventListener('focus', refresh)
     }
   }, [refresh])
-  const items = data?.items.filter((i) => !i.returned) || []
+  const items = data?.items.filter((i) => !i.returned && i.moderation === 'Approved') || []
   const grid = {
     items,
     open: (item) => setModal({ kind: 'detail', id: item.id }),
@@ -125,6 +134,12 @@ export default function App() {
         </div>
       </header>
       <main className="wrap" id="main" tabIndex="-1">
+        {data?.admin && page !== 'review' && (
+          <a className="admin-link" href="#review">
+            <ShieldCheck size={18} /> Review listings{' '}
+            <strong>{data.queue.filter((i) => i.moderation === 'Pending').length} pending</strong>
+          </a>
+        )}
         {error && (
           <div role="alert">
             {error} <button onClick={refresh}>Retry</button>
@@ -132,6 +147,14 @@ export default function App() {
         )}
         {!data ? (
           !error && <p>Loading items…</p>
+        ) : page === 'review' && data.admin ? (
+          <Moderation
+            queue={data.queue}
+            moderate={async (item, action) => {
+              await api('moderate/' + item.id, { action, expected: item.moderation })
+              await refresh()
+            }}
+          />
         ) : page === 'dashboard' ? (
           <Dashboard data={data} />
         ) : page === 'activity' ? (

@@ -21,7 +21,9 @@ export function claims(app, db) {
     res.json({})
   })
   app.post('/api/claims/:item', (req, res) => {
-    const item = db.prepare('SELECT * FROM items WHERE id=?').get(req.params.item)
+    const item = db
+      .prepare('SELECT * FROM items WHERE id=? AND moderation=?')
+      .get(req.params.item, 'Approved')
     check(item?.status === 'Open', 'This item is no longer available.', 409)
     check(item.owner !== req.user?.id, 'You posted this item.')
     const details = [...contactInfo(req.body), field(req.body, 'proof', 8, 400)]
@@ -38,8 +40,10 @@ export function claims(app, db) {
   app.post('/api/review/:id', (req, res) => {
     const user = req.user?.id
     const row = db
-      .prepare('SELECT c.*,i.owner,i.status FROM claims c JOIN items i ON i.id=c.item WHERE c.id=?')
-      .get(req.params.id)
+      .prepare(
+        'SELECT c.*,i.owner,i.status FROM claims c JOIN items i ON i.id=c.item WHERE c.id=? AND i.moderation=?',
+      )
+      .get(req.params.id, 'Approved')
     check(user && row && (row.owner === user || row.user === user), 'Request unavailable.', 403)
     const { action } = req.body
     const owner = row.owner === user
@@ -81,10 +85,10 @@ export function claims(app, db) {
 export function requests(db, user) {
   return db
     .prepare(
-      `SELECT c.id,item,proof,state,pickup,i.title,i.type,i.owner=? AS incoming,
+      `SELECT c.id,item,proof,state,pickup,CASE WHEN i.moderation='Approved' OR i.owner=? THEN i.title ELSE 'Removed listing' END AS title,i.type,i.owner=? AS incoming,
  CASE WHEN i.owner=? THEN c.name ELSE i.name END AS name,
  CASE WHEN state='Approved' THEN CASE WHEN i.owner=? THEN c.email ELSE i.email END END AS email
  FROM claims c JOIN items i ON c.item=i.id WHERE i.owner=? OR c.user=? ORDER BY c.id DESC`,
     )
-    .all(user, user, user, user, user)
+    .all(user, user, user, user, user, user)
 }

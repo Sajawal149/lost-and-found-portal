@@ -55,7 +55,7 @@ export function seed(db) {
   examples.forEach(([title, location, index, description, hours], i) => {
     const created = Date.now() - hours * 3600000
     db.prepare(
-      `INSERT INTO items(owner,type,title,location,category,description,created,day,photo,sample,name,email) VALUES(?,?,?,?,?,?,?,?,?,1,'Demo student','demo@example.org')`,
+      `INSERT INTO items(owner,type,title,location,category,description,created,day,photo,sample,moderation,name,email) VALUES(?,?,?,?,?,?,?,?,?,1,'Approved','Demo student','demo@example.org')`,
     ).run(
       owner,
       i % 2 ? 'Lost' : 'Found',
@@ -73,7 +73,7 @@ export function seed(db) {
     const month = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + i, 1)
     for (let j = 0; j < count; j++)
       db.prepare(
-        "INSERT INTO items(owner,type,created,returned,status,sample) VALUES(?,?,?,?,'Returned',1)",
+        "INSERT INTO items(owner,type,created,returned,status,sample,moderation) VALUES(?,?,?,?,'Returned',1,'Approved')",
       ).run(owner, j % 2 ? 'Lost' : 'Found', month, month)
   })
 }

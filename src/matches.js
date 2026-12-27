@@ -10,6 +10,7 @@ export function matches(report, items) {
     .filter(
       (other) =>
         !other.mine &&
+        other.moderation === 'Approved' &&
         other.status === 'Open' &&
         report.type !== other.type &&
         report.category === other.category &&

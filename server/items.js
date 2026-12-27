@@ -27,14 +27,22 @@ export function reports(app, db) {
   })
   app.get('/api/photo/:id', (req, res) => {
     const item = db
-      .prepare('SELECT photo FROM items WHERE id=? AND returned IS NULL')
-      .get(req.params.id)
+      .prepare(
+        "SELECT photo FROM items WHERE id=? AND returned IS NULL AND (moderation='Approved' OR owner=? OR ?=1)",
+      )
+      .get(req.params.id, req.user?.id || -1, req.user?.admin || 0)
     check(item?.photo, 'Photo unavailable.', 404)
     res.type('webp').send(Buffer.from(item.photo))
   })
   app.post('/api/save/:id', (req, res) => {
     const id = req.params.id
-    check(db.prepare('SELECT 1 FROM items WHERE id=?').get(id), 'Report missing.', 404)
+    check(
+      db
+        .prepare("SELECT 1 FROM items WHERE id=? AND moderation='Approved' AND returned IS NULL")
+        .get(id),
+      'Report missing.',
+      404,
+    )
     db.prepare(
       req.body.saved
         ? 'INSERT OR IGNORE INTO saved VALUES(?,?)'
@@ -47,10 +55,10 @@ export function reports(app, db) {
 export function listings(db, user) {
   return db
     .prepare(
-      `SELECT id,type,title,category,location,day,description,created,status,sample,returned,
+      `SELECT id,type,title,category,location,day,description,created,status,sample,returned,moderation,
  owner=? AS mine, CASE WHEN owner=? THEN feature END AS feature,
  photo IS NOT NULL AS photo, EXISTS(SELECT 1 FROM saved WHERE user=? AND item=id) AS saved
- FROM items WHERE returned IS NULL OR owner=? ORDER BY created DESC,id DESC`,
+ FROM items WHERE (returned IS NULL AND moderation='Approved') OR owner=? ORDER BY created DESC,id DESC`,
     )
     .all(user, user, user, user)
 }

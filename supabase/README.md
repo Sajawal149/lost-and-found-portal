@@ -13,7 +13,7 @@ Vercel serves Vite and routes /api/* to api/index.js. Express validates form dat
 
 Each hosted environment needs its own server-side CAMPUS_KEY and the project's SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Never prefix the variables with VITE_. The key is a random 32-byte value encoded as hex. Its SHA-256 digest of the UTF-8 hex text is held in the corresponding private config table. Provision a new key when rebuilding a fresh project. Changes to keys must be coordinated with a redeploy. The private tables have RLS and grants limited to a non-login application role. The public function requires the server key even when a publishable key is available.
 
-The three migrations are already applied to the dedicated Supabase project. They intentionally refuse to replace an existing schema. Keep both private schemas out of the Data API schema list. Photos are stored as bytea alongside reports, so the same database backup covers photos.
+The migrations are already applied to the dedicated Supabase project. They intentionally refuse to replace an existing schema. Keep both private schemas out of the Data API schema list. Photos are stored as bytea alongside reports, so the same database backup covers photos.
 
 ## Tests
 
@@ -35,3 +35,9 @@ The park and resume scripts are a last resort for isolating the schema after sto
 A deployment rollback does not restore deleted or changed data. On the free plan arrange regular encrypted, off-site PostgreSQL exports. Include users, sessions, items, saved, claims and associated sequences, restrict access to the exports, and rehearse restoring into an isolated project before relying on them. Never commit exports or database URLs. Reconcile newer writes before moving traffic to a restored database. Rotate credentials after a compromise.
 
 The local database is separate. No local demo data is automatically copied. A local fallback can run from commit 6aa6e7d with the original SQLite file. Stop local writes, back up the database and sidecars together, then verify integrity on a separate copy. Local guest cookies are bound to their original domain.
+
+## Listing moderation
+
+New items default to Pending. Each environment has its own private moderators table. Grant membership only to a verified registered user ID through the SQL editor. The backend role has SELECT only on this table. Do not grant a role from a client-supplied flag or hardcode an account name in a migration. Preserve the moderators table, review state and reviewer IDs in backups.
+
+Keep the database review checks in place during any application rollback. Older builds cannot review submissions. Pause writes before changing schema versions and do not restore an earlier API function that would expose unreviewed listings. Check that an anonymous session cannot fetch pending listings or photos before resuming writes. For the optional isolated preview API test suite, supply TEST_ADMIN and TEST_PASSWORD for an existing preview moderator. Never store them in Git.

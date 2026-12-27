@@ -50,3 +50,17 @@ Run `npm test`, `npm run lint` and `npm run build` to verify changes.
 ## Before a public university launch
 
 This is a semester project. Updates appear in the portal. There is no outbound mail, email verification, password recovery or campus single sign-on. Private details are stored in the SQLite file and remain accessible to database administrators. Decide on moderation, retention and deletion procedures before collecting real student data. Vercel sets secure session cookies. For self-hosted SQLite, use HTTPS and set SECURE_COOKIE=1. Review rate limits for shared campus networks and add a distributed limiter for high traffic. Never expose the Vite development server publicly.
+
+## Review new listings
+
+Every submission, including a guest report, starts as Pending. The author can check My activity and withdraw it. Only approved, active listings are public. The review queue shows public report fields and keeps images covered until the reviewer chooses View photo. An admin must open the photo before using the Approve button. Declined reports remain private and can be reconsidered. Removing a published report hides it and closes outstanding requests. Reapproval does not restore those requests.
+
+Sign in with a designated account and select Review listings or visit /#review. Membership is assigned by database user ID. The app cannot grant roles, and its admin view does not grant general access to other students’ contact details, private clues or authentication data.
+
+For a local demonstration, register a local account first and run the following from a second terminal. Replace the sample name with your local username. Refresh the page afterwards.
+
+```sh
+node scripts/local-admin.js data/demo.db "Demo Reviewer"
+```
+
+SQLite and hosted Supabase accounts are independent. Use the correct database file when running a local production build. Seeded demo examples are preapproved.

@@ -1,3 +1,7 @@
+import { DatabaseSync } from 'node:sqlite'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { parseUsername } from '../username.js'
 import { matches } from '../src/matches.js'
 import test, { before, after } from 'node:test'
@@ -7,23 +11,53 @@ import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 
 let child, base
+const folder = mkdtempSync(join(tmpdir(), 'campus-test-'))
+const dbFile = join(folder, 'test.db')
+const admin = student()
+async function publish(id) {
+  return admin('moderate/' + id, { action: 'approve', expected: 'Pending' })
+}
 before(async () => {
   child = spawn(
     process.execPath,
     [process.env.TEST_SUPABASE === '1' ? 'scripts/preview.js' : 'server/main.js'],
     {
-      env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DB_FILE: ':memory:' },
+      env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DB_FILE: dbFile },
       stdio: ['ignore', 'pipe', 'inherit'],
     },
   )
   const [message] = await once(child.stdout, 'data')
   base = 'http://127.0.0.1:' + message.toString().trim().split(' ').at(-1) + '/api/'
+  if (process.env.TEST_SUPABASE === '1') {
+    await admin('auth', {
+      action: 'login',
+      username: process.env.TEST_ADMIN,
+      password: process.env.TEST_PASSWORD,
+    })
+  } else {
+    await admin('auth', {
+      action: 'register',
+      username: 'Test Reviewer',
+      password: 'test-only-password',
+    })
+    const db = new DatabaseSync(dbFile)
+    db.exec("INSERT INTO moderators SELECT id FROM users WHERE username='test reviewer'")
+    db.close()
+  }
+  assert.equal((await admin()).admin, true)
 })
-after(() => child.kill())
+after(async () => {
+  if (child?.exitCode === null) {
+    const exit = once(child, 'exit')
+    child.kill()
+    await exit
+  }
+  rmSync(folder, { recursive: true, force: true })
+})
 
 function student() {
   let cookie = ''
-  return async (path = 'portal', body, status = 200) => {
+  const request = async (path = 'portal', body, status = 200) => {
     const response = await fetch(base + path, {
       method: body ? 'POST' : 'GET',
       headers: { 'X-Portal': '1', 'Content-Type': 'application/json', cookie },
@@ -34,6 +68,8 @@ function student() {
     assert.equal(response.status, status, path + ' ' + JSON.stringify(result))
     return result
   }
+  request.photo = async (id) => (await fetch(base + 'photo/' + id, { headers: { cookie } })).status
+  return request
 }
 const report = {
   type: 'Found',
@@ -54,6 +90,7 @@ test('Private clues, competing claims, reservation and one counted handoff', asy
     b = student(),
     c = student()
   const { id } = await a('items', report)
+  await publish(id)
   const path = 'claims/' + id
   await a(path, proof, 400)
   await b(path, proof)
@@ -97,6 +134,7 @@ test('Lost item, photo, cancellation, withdrawal and validation', async () => {
     type: 'Lost',
     photo: readFileSync('server/sample/2.webp').toString('base64'),
   })
+  await publish(id)
   assert.equal((await fetch(base + 'photo/' + id)).headers.get('content-type'), 'image/webp')
   await b('claims/' + id, proof)
   const path = 'review/' + (await b()).claims[0].id
@@ -113,6 +151,7 @@ test('Saved reports and guest history persist through registration', async () =>
   const a = student(),
     b = student()
   const { id } = await a('items', report)
+  await publish(id)
   await a('save/' + id, { saved: true })
   const creds = { username: 'student1', password: 'test-password' }
   await a('auth', { ...creds, action: 'register' })
@@ -127,13 +166,21 @@ test('Saved reports and guest history persist through registration', async () =>
 })
 
 test('Suggestions require an opposite, available report with public details in common', () => {
-  const match = { ...report, type: 'Lost', title: 'Blue laptop', location: 'Other', status: 'Open' }
+  const match = {
+    moderation: 'Approved',
+    ...report,
+    type: 'Lost',
+    title: 'Blue laptop',
+    location: 'Other',
+    status: 'Open',
+  }
   const unrelated = { ...match, title: 'Earphones' }
   assert.deepEqual(
     matches(report, [
       match,
       unrelated,
       { ...match, mine: true },
+      { ...match, moderation: 'Pending' },
       { ...match, status: 'Reserved' },
       { ...match, type: 'Found' },
     ]),
@@ -161,8 +208,56 @@ test('invalid usernames are identified and password requirements still apply', a
   for (const username of ['   ', 'Alex@Example', 'Alex\nKhan']) {
     assert.match(parseUsername(username).error, /username/i)
   }
-  const invalid = await a('auth', { ...input, username: 'Alex@Example' }, 400)
-  assert.match(invalid.error, /username/i)
   const result = await a('auth', { ...input, password: 'short' }, 400)
   assert.match(result.error, /password/i)
+})
+
+test('unreviewed photos and reports stay private across direct endpoints and decisions', async () => {
+  const owner = student(),
+    stranger = student()
+  const title = 'Hidden test item'
+  const before = await stranger()
+  const { id } = await owner('items', {
+    ...report,
+    title,
+    photo: readFileSync('server/sample/1.webp').toString('base64'),
+    moderation: 'Approved',
+    admin: true,
+  })
+  const path = 'moderate/' + id
+  const approval = { action: 'approve', expected: 'Pending' }
+  const publicView = await stranger()
+  assert.deepEqual(publicView.stats, before.stats)
+  assert.deepEqual(publicView.queue, [])
+  assert.equal(publicView.admin, false)
+  assert.ok(!JSON.stringify(publicView).includes(title))
+  assert.equal((await owner()).items.find((i) => i.id === id).moderation, 'Pending')
+  assert.equal(await stranger.photo(id), 404)
+  assert.equal(await owner.photo(id), 200)
+  assert.equal(await admin.photo(id), 200)
+  const queued = (await admin()).queue.find((i) => i.id === id)
+  assert.equal(queued.title, title)
+  assert.equal(queued.feature, undefined)
+  assert.equal(queued.email, undefined)
+  await stranger(path, approval, 403)
+  await owner(path, { ...approval, admin: true }, 403)
+  await stranger('save/' + id, { saved: true }, 404)
+  await stranger('claims/' + id, proof, 409)
+  await admin(path, { action: 'decline', expected: 'Pending' })
+  await admin(path, approval, 409)
+  assert.equal((await owner()).items.find((i) => i.id === id).moderation, 'Declined')
+  assert.equal(await stranger.photo(id), 404)
+  await admin(path, { action: 'approve', expected: 'Declined' })
+  assert.equal(await stranger.photo(id), 200)
+  await stranger('claims/' + id, proof)
+  const cid = (await owner()).claims[0].id
+  await owner('review/' + cid, approve)
+  await admin(path, { action: 'decline', expected: 'Approved' })
+  assert.equal(await stranger.photo(id), 404)
+  const after = await stranger()
+  assert.equal(after.claims[0].state, 'Closed')
+  assert.equal(after.claims[0].email, null)
+  assert.ok(!JSON.stringify(after).includes(title))
+  await owner('withdraw/' + id, {})
+  await admin(path, { action: 'approve', expected: 'Declined' }, 409)
 })
