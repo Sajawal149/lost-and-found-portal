@@ -88,7 +88,8 @@ export default function Activity({ data, setModal }) {
           )}
           {mine.map((i) => {
             const incoming = data.claims.filter((c) => c.item === i.id && c.incoming)
-            const suggestions = i.status === 'Open' ? matches(i, data.items) : []
+            const hidden = !i.returned && i.moderation !== 'Approved'
+            const suggestions = !hidden && i.status === 'Open' ? matches(i, data.items) : []
             return (
               <div key={i.id} className="box">
                 <div className="summary">
@@ -103,7 +104,7 @@ export default function Activity({ data, setModal }) {
                       {i.type} · {i.location} · {i.day}
                     </p>
                   </div>
-                  <Badge item={i} />
+                  <Badge item={hidden ? { status: i.moderation } : i} />
                 </div>
                 {!i.returned && (
                   <>
@@ -122,7 +123,15 @@ export default function Activity({ data, setModal }) {
                         ))}
                       </div>
                     )}
-                    {!incoming.length && <p>Waiting for responses</p>}
+                    {hidden ? (
+                      <p className="review-note">
+                        {i.moderation === 'Pending'
+                          ? 'Waiting for admin review. Your report is private.'
+                          : 'Declined by the admin. This report is hidden.'}
+                      </p>
+                    ) : (
+                      !incoming.length && <p>Waiting for responses</p>
+                    )}
                     {i.status === 'Open' && (
                       <button
                         className="link"

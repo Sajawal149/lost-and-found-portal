@@ -30,6 +30,10 @@ function Report() {
   return (
     <>
       <h2 id="heading">Report an item</h2>
+      <p>
+        Only you and the admin can see your report until it’s approved. Check My activity for
+        updates.
+      </p>
       <div className="row choices">
         {['Lost', 'Found'].map((t) => (
           <button
@@ -226,7 +230,7 @@ export default function Dialogs({ modal, setModal, data, submit }) {
     path = 'auth'
   } else if (kind === 'report') {
     content = <Report />
-    button = 'Publish report'
+    button = 'Submit for review'
     path = 'items'
   } else if (kind === 'detail' && item) {
     const sent = data.claims.find(

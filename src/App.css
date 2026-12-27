@@ -328,3 +328,90 @@ td {
 dialog {
   overscroll-behavior: contain;
 }
+.admin-link {
+  justify-content: flex-start;
+  width: fit-content;
+  color: var(--deep);
+  margin: 0 0 18px;
+  padding: 8px 0;
+}
+.admin-link strong {
+  border-radius: 25px;
+  padding: 3px 10px;
+  font-size: 13px;
+  background: #daf3e8;
+}
+.review-tabs {
+  margin: 22px 0;
+  flex-wrap: wrap;
+  width: fit-content;
+}
+.review-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  max-width: 860px;
+  overflow-wrap: anywhere;
+}
+.review-photo {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  width: 36%;
+  min-height: 165px;
+  background: #eff4f0;
+  border-radius: 12px;
+  padding: 12px;
+}
+.review-photo img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+}
+.review-copy {
+  flex: 1;
+  min-width: 0;
+}
+.review-copy h2 {
+  margin: 14px 0 4px;
+  font-size: 22px;
+}
+.review-copy small {
+  display: block;
+  color: var(--muted);
+  margin-top: 7px;
+}
+.review-copy p.review-description {
+  white-space: pre-wrap;
+  color: inherit;
+  font-size: 16px;
+  margin: 12px 0 20px;
+}
+.review-copy .row {
+  margin-top: 12px;
+}
+.review-copy button:disabled {
+  cursor: default;
+}
+.box p.review-note {
+  color: var(--deep);
+  font-weight: 600;
+}
+@media (max-width: 620px) {
+  .review-tabs {
+    gap: 5px;
+    width: 100%;
+  }
+  .review-tabs button {
+    font-size: 12px;
+    padding: 0 5px;
+  }
+  .review-item {
+    display: block;
+  }
+  .review-photo {
+    width: 100%;
+    min-height: 100px;
+    margin-bottom: 14px;
+  }
+}
