@@ -37,7 +37,9 @@ export function accounts(app, db) {
     const token = req.headers.cookie?.match(/(?:^|; *)campus=([a-f0-9]{64})/)?.[1]
     req.token = digest(token || '')
     req.user = db
-      .prepare('SELECT id,username FROM users JOIN sessions ON user=id WHERE token=? AND expires>?')
+      .prepare(
+        'SELECT id,username, username IS NOT NULL AND EXISTS(SELECT 1 FROM moderators WHERE user_id=users.id) AS admin FROM users JOIN sessions ON user=id WHERE token=? AND expires>?',
+      )
       .get(req.token, Date.now())
     req.identify = () => {
       if (!req.user) {

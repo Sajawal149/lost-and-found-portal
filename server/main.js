@@ -1,3 +1,4 @@
+import { moderation, reviewQueue } from './moderation.js'
 import { impact } from './impact.js'
 import { claims, requests } from './claims.js'
 import { reports, listings } from './items.js'
@@ -35,6 +36,7 @@ app.use('/api', express.json({ limit: '2mb' }))
 accounts(app, db)
 reports(app, db)
 claims(app, db)
+moderation(app, db)
 if (dev) (await import('./demo.js')).seed(db)
 app.get('/api/portal', (req, res) => {
   const user = req.user?.id || -1
@@ -43,6 +45,8 @@ app.get('/api/portal', (req, res) => {
     demo: dev,
     stats: impact(db),
     username: req.user?.username,
+    admin: !!req.user?.admin,
+    queue: reviewQueue(db, req.user?.admin),
     items: listings(db, user),
     claims: requests(db, user),
   })
@@ -50,16 +54,14 @@ app.get('/api/portal', (req, res) => {
 app.use('/api', (req, res) => res.status(404).json({ error: 'Page not found.' }))
 app.use('/api', (err, req, res, _next) => {
   if (!err.status) console.error(err)
-  res
-    .status(err.status || 500)
-    .json({
-      error:
-        err.status === 413
-          ? 'Image too large.'
-          : err.status
-            ? err.message
-            : 'Something went wrong. Please try again.',
-    })
+  res.status(err.status || 500).json({
+    error:
+      err.status === 413
+        ? 'Image too large.'
+        : err.status
+          ? err.message
+          : 'Something went wrong. Please try again.',
+  })
 })
 if (dev) {
   const { createServer } = await import('vite')

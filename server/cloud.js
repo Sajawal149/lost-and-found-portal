@@ -1,3 +1,4 @@
+import { decision } from './moderation.js'
 import { parseUsername } from '../username.js'
 // Express entry point for the Vercel Function. Never open a filesystem database here.
 import express from 'express'
@@ -126,6 +127,9 @@ app.post('/api/claims/:id', async (req, res) => {
       proof: field(req.body, 'proof', 8, 400),
     }),
   )
+})
+app.post('/api/moderate/:id', async (req, res) => {
+  res.json(await req.run('moderate', { id: req.params.id, ...decision(req.body) }))
 })
 app.post('/api/review/:id', async (req, res) => {
   const action = field(req.body, 'action', 6, 7)
