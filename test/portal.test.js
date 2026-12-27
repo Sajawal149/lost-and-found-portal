@@ -7,10 +7,14 @@ import { readFileSync } from 'node:fs'
 
 let child, base
 before(async () => {
-  child = spawn(process.execPath, ['server/main.js'], {
-    env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DB_FILE: ':memory:' },
-    stdio: ['ignore', 'pipe', 'inherit'],
-  })
+  child = spawn(
+    process.execPath,
+    [process.env.TEST_SUPABASE === '1' ? 'scripts/preview.js' : 'server/main.js'],
+    {
+      env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DB_FILE: ':memory:' },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  )
   const [message] = await once(child.stdout, 'data')
   base = 'http://127.0.0.1:' + message.toString().trim().split(' ').at(-1) + '/api/'
 })
